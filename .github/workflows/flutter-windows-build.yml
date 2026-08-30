@@ -1,0 +1,53 @@
+name: Flutter Windows build
+
+on:
+  push:
+    branches: [ "master", "main" ]
+  pull_request:
+    branches: [ "master", "main" ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: stable
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Flutter pub get
+        run: flutter pub get
+        working-directory: simple_live_app
+
+      - name: Optional: Run build_runner (if project uses codegen)
+        run: flutter pub run build_runner build --delete-conflicting-outputs || echo "no codegen or build_runner failed"
+        working-directory: simple_live_app
+
+      - name: Build Windows (release)
+        run: flutter build windows --release
+        working-directory: simple_live_app
+
+      - name: Zip build output
+        shell: powershell
+        run: |
+          $out = Join-Path $Env:GITHUB_WORKSPACE 'simple_live_app\build\windows\runner\Release'
+          if (Test-Path $out) {
+            Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $Env:GITHUB_WORKSPACE 'simple_live_app_windows_release.zip') -Force
+            Write-Host "Zipped to $Env:GITHUB_WORKSPACE\simple_live_app_windows_release.zip"
+          } else {
+            Write-Error "Build output not found: $out"
+            exit 1
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple_live_app-windows-release
+          path: simple_live_app_windows_release.zip
